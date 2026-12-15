@@ -1,0 +1,26 @@
+Đề tài: Xây dựng ứng dụng đấu giá trực tuyến
+Nội dung: 
+Mỗi người tham gia đấu giá có thể thực hiện các chức năng sau:
+- Tạo phòng đấu giá
+- Tham gia một phòng đấu giá. tại một thời điểm, mỗi người chỉ được tham gia vào 1 phòng đấu giá.
+- Bán vật phẩm trong phòng đấu giá do người dùng tạo. Mỗi phẩm phẩm bán đấu giá cần có thông tin về vật phẩm, giá khởi điểm, giá bán ngay. Người dùng có thể rút vật phẩm ra khỏi phòng đấu giá nếu vật phẩm đó chưa được đem ra đấu giá. Các vật phẩm được đăng bán lần lượt sẽ được giới thiệu trong phiên bán
+- Đấu giá vật phẩm. Người dùng phải tố giá lớn hơn giá hiện tại ít nhất 10.000 đồng. Nếu lệnh đặt giá hợp lệ, những người dùng trong phòng đấu giá được thông báo giá mới của vật phẩm. Sau mỗi lần đặt giá 3 phút, nếu không có ai trả giá cao hơn, server gửi thông báo 3 lần, mỗi lần cách nh
+- Mua ngay vật phẩm không qua đấu giá"
+
+Yêu cầu:
+- Xử lý truyền dòng: 1 điểm
+- Cài đặt cơ chế vào/ra socket trên server: 2 điểm
+- Đăng ký và quản lý tài khoản: 2 điểm
+- Đăng nhập và quản lý phiên: 2 điểm
+- Kiểm soát quyền truy cập phòng đấu giá: 1 điểm
+- Tạo phòng đấu giá: 1 điểm
+- Liệt kê phòng đấu giá: 1 điểm
+- Tạo vật phẩm đấu giá: 3 điểm
+- Xóa vật phẩm trong phòng đấu giá: 1 điểm
+- Tham gia phòng đấu giá: 2 điểm
+- Tố giá: 2 điểm
+- Mua trực tiếp: 1 điểm
+- Ghi log hoạt động: 1 điểm
+
+
+
