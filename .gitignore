@@ -1,0 +1,12 @@
+# Build output
+server
+test_phase1
+test_phase2
+*.dSYM/
+*.o
+
+# Runtime log
+server.log
+
+# macOS
+.DS_Store

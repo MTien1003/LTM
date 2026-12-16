@@ -60,9 +60,9 @@ typedef struct
 // ====================================================================================
 
 // luồng phục vụ riêng từng client
-void* ClientThread(void* arg)
+void *ClientThread(void *arg)
 {
-    CLIENT_ARG client = *((CLIENT_ARG*)arg);
+    CLIENT_ARG client = *((CLIENT_ARG *)arg);
     free(arg);
     arg = NULL;
 
@@ -75,7 +75,7 @@ void* ClientThread(void* arg)
 
     while (0 == 0)
     {
-        char buffer[1024] = { 0 };
+        char buffer[1024] = {0};
         int r = RecvLine(c, buffer, sizeof(buffer));
         if (r >= 0)
         {
@@ -87,12 +87,12 @@ void* ClientThread(void* arg)
 
             WriteLog("RECV [socket=%d, %s:%d]: %s", c, client.ip, client.port, buffer);
 
-            char cmd[1024] = { 0 };
+            char cmd[1024] = {0};
             // sscanf(buffer, "%s", cmd); // [Phase 1]
-            char arg1[1024] = { 0 };
-            char arg2[1024] = { 0 };
-            char extra[1024] = { 0 };
-            int n = sscanf(buffer, "%s%s%s%s", cmd, arg1, arg2, extra);
+            char arg1[1024] = {0};
+            char arg2[1024] = {0};
+            char extra[1024] = {0};
+            int n = sscanf(buffer, "%s%127s%127s%s", cmd, arg1, arg2, extra);
 
             // ==================== [PHASE 2: Đăng ký, Đăng nhập & Phiên] ====================
             // 1. Lệnh REGISTER <username> <password>
@@ -102,14 +102,16 @@ void* ClientThread(void* arg)
                 {
                     SendLine(c, "ERR SYNTAX Usage: REGISTER <username> <password>");
                     WriteLog("SEND [socket=%d]: ERR SYNTAX REGISTER", c);
-                }else
+                }
+                else
                 {
                     int res = RegisterAccount(arg1, arg2);
                     if (res == 1)
                     {
                         SendLine(c, "OK REGISTER_SUCCESS Dang ky tai khoan thanh cong");
                         WriteLog("AUTH [socket=%d]: Registered new user '%s'", c, arg1);
-                    }else
+                    }
+                    else
                     {
                         SendLine(c, "ERR ACCOUNT_EXISTS Tai khoan da ton tai");
                         WriteLog("AUTH [socket=%d]: Register failed, user '%s' exists", c, arg1);
@@ -123,12 +125,13 @@ void* ClientThread(void* arg)
                 {
                     SendLine(c, "ERR SYNTAX Usage: LOGIN <username> <password>");
                     WriteLog("SEND [socket=%d]: ERR SYNTAX LOGIN", c);
-                }else
+                }
+                else
                 {
                     int res = LoginSession(c, arg1, arg2);
                     if (res == 1)
                     {
-                        char msg[1024] = { 0 };
+                        char msg[1024] = {0};
                         sprintf(msg, "OK LOGIN_SUCCESS Xin chao %s", arg1);
                         SendLine(c, msg);
                         WriteLog("AUTH [socket=%d]: User '%s' logged in successfully", c, arg1);
@@ -158,13 +161,14 @@ void* ClientThread(void* arg)
             // 3. Lệnh LOGOUT
             else if (strcmp(cmd, "LOGOUT") == 0)
             {
-                char username[128] = { 0 };
+                char username[128] = {0};
                 int res = LogoutSession(c, username);
                 if (res == 1)
                 {
                     SendLine(c, "OK LOGOUT_SUCCESS Da dang xuat thanh cong");
                     WriteLog("AUTH [socket=%d]: User '%s' logged out", c, username);
-                }else
+                }
+                else
                 {
                     SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
                     WriteLog("AUTH [socket=%d]: Logout failed (not logged in)", c);
@@ -176,10 +180,11 @@ void* ClientThread(void* arg)
                 CLIENT_SESSION session;
                 if (GetSession(c, &session) == 1 && session.isLoggedIn == 1)
                 {
-                    char msg[1024] = { 0 };
+                    char msg[1024] = {0};
                     sprintf(msg, "OK SESSION user=%s room=%d", session.username, session.roomId);
                     SendLine(c, msg);
-                }else
+                }
+                else
                 {
                     SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
                 }
@@ -192,11 +197,12 @@ void* ClientThread(void* arg)
             }
             else if (strcmp(cmd, "ECHO") == 0)
             {
-                char response[1024] = { 0 };
+                char response[1024] = {0};
                 if (strlen(buffer) > 5)
                 {
                     sprintf(response, "OK %s", buffer + 5);
-                }else
+                }
+                else
                 {
                     strcpy(response, "OK");
                 }
@@ -214,7 +220,8 @@ void* ClientThread(void* arg)
                 SendLine(c, "ERR INVALID_COMMAND");
                 WriteLog("SEND [socket=%d]: ERR INVALID_COMMAND", c);
             }
-        }else
+        }
+        else
         {
             break;
         }
@@ -222,7 +229,7 @@ void* ClientThread(void* arg)
 
     WriteLog("DISCONNECT: Client %s:%d disconnected (socket=%d)", client.ip, client.port, c);
     // RemoveClient(c); // [Phase 1]
-    RemoveSession(c);   // [Phase 2]
+    RemoveSession(c); // [Phase 2]
     close(c);
     return NULL;
 }
@@ -245,7 +252,7 @@ int main()
     int opt = 1;
     setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
 
-    int ec = bind(s, (SOCKADDR*)&saddr, sizeof(SOCKADDR));
+    int ec = bind(s, (SOCKADDR *)&saddr, sizeof(SOCKADDR));
     if (ec == 0)
     {
         listen(s, 32);
@@ -255,12 +262,12 @@ int main()
         {
             SOCKADDR_IN caddr;
             socklen_t clen = sizeof(SOCKADDR_IN);
-            int c = accept(s, (SOCKADDR*)&caddr, &clen);
+            int c = accept(s, (SOCKADDR *)&caddr, &clen);
             if (c >= 0)
             {
                 // AddClient(c); // [Phase 1]
 
-                CLIENT_ARG* arg = (CLIENT_ARG*)calloc(1, sizeof(CLIENT_ARG));
+                CLIENT_ARG *arg = (CLIENT_ARG *)calloc(1, sizeof(CLIENT_ARG));
                 arg->sock = c;
                 strcpy(arg->ip, inet_ntoa(caddr.sin_addr));
                 arg->port = ntohs(caddr.sin_port);
@@ -270,7 +277,8 @@ int main()
                 pthread_detach(tid); // tự động thu hồi tài nguyên luồng khi kết thúc
             }
         }
-    }else
+    }
+    else
     {
         WriteLog("ERROR: Failed to bind port 5555!");
         close(s);
