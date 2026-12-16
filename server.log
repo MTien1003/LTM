@@ -74,3 +74,64 @@
 [2026-11-23 13:30:45] AUTH [socket=6]: User 'bob' logged in successfully
 [2026-11-23 13:30:55] DISCONNECT: Client 127.0.0.1:37438 disconnected (socket=6)
 [2026-11-23 13:30:55] SESSION: Auto-logout user 'bob' due to disconnect (socket=6)
+[2026-12-16 15:06:11] AUTH: Loaded 2 accounts from users.txt
+[2026-12-16 15:06:11] START: Auction Server listening on port 5555...
+[2026-12-16 15:07:01] CONNECT: Client 127.0.0.1:57382 connected (socket=4)
+[2026-12-16 15:07:25] CONNECT: Client 127.0.0.1:38902 connected (socket=5)
+[2026-12-16 15:07:57] RECV [socket=4, 127.0.0.1:57382]: REGISTER tien 123456
+[2026-12-16 15:07:57] AUTH [socket=4]: Registered new user 'tien'
+[2026-12-16 15:08:17] RECV [socket=5, 127.0.0.1:38902]: REGISTER bob 123456
+[2026-12-16 15:08:17] AUTH [socket=5]: Register failed, user 'bob' exists
+[2026-12-16 15:08:32] RECV [socket=5, 127.0.0.1:38902]: LOGIN bob 123
+[2026-12-16 15:08:32] AUTH [socket=5]: Login failed (wrong password for 'bob')
+[2026-12-16 15:08:56] RECV [socket=4, 127.0.0.1:57382]: WHOAMI
+[2026-12-16 15:09:07] RECV [socket=4, 127.0.0.1:57382]: Login tien 123456
+[2026-12-16 15:09:07] SEND [socket=4]: ERR INVALID_COMMAND
+[2026-12-16 15:09:14] RECV [socket=4, 127.0.0.1:57382]: LOGIN tien 123456
+[2026-12-16 15:09:14] AUTH [socket=4]: User 'tien' logged in successfully
+[2026-12-16 15:09:23] RECV [socket=4, 127.0.0.1:57382]: WHOAMI
+[2026-12-16 15:09:33] RECV [socket=5, 127.0.0.1:38902]: LOGIN tien 123456
+[2026-12-16 15:09:33] AUTH [socket=5]: Login rejected ('tien' already online)
+[2026-12-16 15:09:56] RECV [socket=5, 127.0.0.1:38902]: LOGOUT
+[2026-12-16 15:09:56] AUTH [socket=5]: Logout failed (not logged in)
+[2026-12-16 15:10:11] RECV [socket=5, 127.0.0.1:38902]: LOGIN alice 123456
+[2026-12-16 15:10:11] AUTH [socket=5]: User 'alice' logged in successfully
+[2026-12-16 15:10:18] RECV [socket=5, 127.0.0.1:38902]: LOGOUT
+[2026-12-16 15:10:18] AUTH [socket=5]: User 'alice' logged out
+[2026-12-16 15:10:27] RECV [socket=4, 127.0.0.1:57382]: LOGIN alice 123456
+[2026-12-16 15:10:27] AUTH [socket=4]: Login rejected (session already logged in)
+[2026-12-16 15:10:42] RECV [socket=4, 127.0.0.1:57382]: LOGOUT
+[2026-12-16 15:10:42] AUTH [socket=4]: User 'tien' logged out
+[2026-12-16 15:10:45] DISCONNECT: Client 127.0.0.1:57382 disconnected (socket=4)
+[2026-12-16 15:10:48] DISCONNECT: Client 127.0.0.1:38902 disconnected (socket=5)
+[2026-12-16 15:46:58] AUTH: Loaded 3 accounts from users.txt
+[2026-12-16 15:46:58] ROOM: Room Manager initialized
+[2026-12-16 15:46:58] START: Auction Server listening on port 5555...
+[2026-12-16 15:48:22] CONNECT: Client 127.0.0.1:58316 connected (socket=4)
+[2026-12-16 15:48:41] CONNECT: Client 127.0.0.1:50964 connected (socket=5)
+[2026-12-16 15:49:08] RECV [socket=4, 127.0.0.1:58316]: CREATE_ROOM 1
+[2026-12-16 15:49:08] ROOM [socket=4]: CreateRoom denied (not logged in)
+[2026-12-16 15:49:24] RECV [socket=4, 127.0.0.1:58316]: LOGIN alice 123
+[2026-12-16 15:49:24] AUTH [socket=4]: Login failed (wrong password for 'alice')
+[2026-12-16 15:49:30] RECV [socket=4, 127.0.0.1:58316]: LOGIN alice 123456
+[2026-12-16 15:49:30] AUTH [socket=4]: User 'alice' logged in successfully
+[2026-12-16 15:50:46] RECV [socket=4, 127.0.0.1:58316]: CREATE_ROOM 1
+[2026-12-16 15:50:46] ROOM [socket=4]: User 'alice' created and joined room 1 ('1')
+[2026-12-16 15:51:02] RECV [socket=4, 127.0.0.1:58316]: CREATE_ROOM 2
+[2026-12-16 15:51:02] ROOM [socket=4]: User 'alice' CreateRoom denied (already in room 1)
+[2026-12-16 15:51:16] RECV [socket=5, 127.0.0.1:50964]: LOGIN bob 123
+[2026-12-16 15:51:16] AUTH [socket=5]: Login failed (wrong password for 'bob')
+[2026-12-16 15:51:21] RECV [socket=5, 127.0.0.1:50964]: LOGIN bob 123456
+[2026-12-16 15:51:21] AUTH [socket=5]: User 'bob' logged in successfully
+[2026-12-16 15:51:30] RECV [socket=5, 127.0.0.1:50964]: LIST_ROOMS
+[2026-12-16 15:51:30] ROOM [socket=5]: User 'bob' listed rooms
+[2026-12-16 15:52:17] RECV [socket=5, 127.0.0.1:50964]: JOIN_ROOM 1
+[2026-12-16 15:52:17] ROOM [socket=5]: User 'bob' joined room 1 ('1')
+[2026-12-16 15:52:36] RECV [socket=5, 127.0.0.1:50964]: ROOM_INFO
+[2026-12-16 15:53:00] RECV [socket=5, 127.0.0.1:50964]: LEAVE_ROOM
+[2026-12-16 15:53:01] ROOM [socket=5]: User 'bob' left room 1
+[2026-12-16 15:53:15] DISCONNECT: Client 127.0.0.1:50964 disconnected (socket=5)
+[2026-12-16 15:53:15] SESSION: Auto-logout user 'bob' due to disconnect (socket=5)
+[2026-12-16 15:53:18] ROOM [socket=4]: User 'alice' auto-left room 1 due to disconnect
+[2026-12-16 15:53:18] DISCONNECT: Client 127.0.0.1:58316 disconnected (socket=4)
+[2026-12-16 15:53:18] SESSION: Auto-logout user 'alice' due to disconnect (socket=4)
