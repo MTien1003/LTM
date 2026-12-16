@@ -1,8 +1,11 @@
 // GIAI ĐOẠN 1: KHUNG SERVER ĐA LUỒNG + XỬ LÝ TRUYỀN DÒNG + GHI LOG HOẠT ĐỘNG
 // GIAI ĐOẠN 2: ĐĂNG KÝ, ĐĂNG NHẬP & QUẢN LÝ PHIÊN (SESSION)
 // GIAI ĐOẠN 3: QUẢN LÝ PHÒNG ĐẤU GIÁ & KIỂM SOÁT QUYỀN TRUY CẬP
-// Biên dịch: gcc server.c net_utils.c logger.c auth.c room.c -o server -lpthread
-// Chạy: ./server
+// GIAI ĐOẠN 4: QUẢN LÝ VẬT PHẨM, TỐ GIÁ (BID) & MUA TRỰC TIẾP (BUY_NOW)
+// GIAI ĐOẠN 5: LUỒNG TIMER ĐẾM NGƯỢC 3 PHÚT (CẢNH BÁO 3 LẦN) & HOÀN THIỆN CLIENT
+// Biên dịch: make  (hoặc gcc server.c net_utils.c logger.c auth.c room.c auction.c -o server -lpthread)
+// Chạy mặc định (3 phút / 10 giây cảnh báo): ./server
+// Chạy chế độ test nhanh (ví dụ 10s / 3s):   ./server 10 3
 
 #include <stdio.h>
 #include <pthread.h>
@@ -16,7 +19,8 @@
 #include "net_utils.h"
 #include "logger.h"
 #include "auth.h"
-#include "room.h" // [Phase 3]
+#include "room.h"    // [Phase 3]
+#include "auction.h" // [Phase 4]
 
 // thông tin kết nối của mỗi client truyền vào luồng
 typedef struct
@@ -74,7 +78,9 @@ void *ClientThread(void *arg)
     WriteLog("CONNECT: Client %s:%d connected (socket=%d)", client.ip, client.port, c);
     // SendLine(c, "OK Welcome to Online Auction Server (Phase 1)"); // [Phase 1]
     // SendLine(c, "OK Welcome to Online Auction Server (Phase 2: Auth & Session)"); // [Phase 2]
-    SendLine(c, "OK Welcome to Online Auction Server (Phase 3: Room & Access Control)");
+    // SendLine(c, "OK Welcome to Online Auction Server (Phase 3: Room & Access Control)"); // [Phase 3]
+    // SendLine(c, "OK Welcome to Online Auction Server (Phase 4: Items, Bid & Buy Now)"); // [Phase 4]
+    SendLine(c, "OK Welcome to Online Auction Server (Phase 5: Complete with Auction Timer)");
 
     while (0 == 0)
     {
@@ -94,8 +100,10 @@ void *ClientThread(void *arg)
             // sscanf(buffer, "%s", cmd); // [Phase 1]
             char arg1[1024] = {0};
             char arg2[1024] = {0};
+            char arg3[128] = {0}; // [Phase 4] thêm arg3 cho lệnh ADD_ITEM <name> <start> <buy_now>
             char extra[1024] = {0};
-            int n = sscanf(buffer, "%s%127s%127s%s", cmd, arg1, arg2, extra);
+            // int n = sscanf(buffer, "%s%127s%127s%s", cmd, arg1, arg2, extra); // [Phase 2-3]
+            int n = sscanf(buffer, "%127s%127s%127s%127s%127s", cmd, arg1, arg2, arg3, extra);
 
             // ==================== [PHASE 2: Đăng ký, Đăng nhập & Phiên] ====================
             // 1. Lệnh REGISTER <username> <password>
@@ -270,6 +278,7 @@ void *ClientThread(void *arg)
                         char msg[512] = { 0 };
                         sprintf(msg, "OK ROOM_JOINED id=%d name=%s", roomId, roomName);
                         SendLine(c, msg);
+                        SendActiveItemInfo(c, roomId); // [Phase 4] gửi ngay vật phẩm đang đấu giá cho người mới vào phòng
                         WriteLog("ROOM [socket=%d]: User '%s' joined room %d ('%s')", c, session.username, roomId, roomName);
                     }
                     else if (res == 0)
@@ -322,6 +331,185 @@ void *ClientThread(void *arg)
                 else
                 {
                     SendRoomInfo(c, session.roomId);
+                }
+            }
+            // ==================== [PHASE 4: Vật phẩm, Tố giá & Mua ngay] ====================
+            // 10. Lệnh ADD_ITEM <ten_sp> <gia_khoi_diem> <gia_ban_ngay>: chỉ chủ phòng được đăng bán
+            else if (strcmp(cmd, "ADD_ITEM") == 0)
+            {
+                CLIENT_SESSION session;
+                if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
+                {
+                    SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
+                }
+                else if (session.roomId == -1)
+                {
+                    SendLine(c, "ERR NOT_IN_ROOM Ban phai o trong phong dau gia cua minh");
+                }
+                else if (IsRoomOwner(session.roomId, session.username) == 0)
+                {
+                    SendLine(c, "ERR PERMISSION_DENIED Chi chu phong moi duoc dang ban vat pham");
+                    WriteLog("AUCTION [socket=%d]: User '%s' ADD_ITEM denied (not owner of room %d)", c, session.username, session.roomId);
+                }
+                else if (n != 4)
+                {
+                    SendLine(c, "ERR SYNTAX Usage: ADD_ITEM <name> <start_price> <buy_now_price>");
+                }
+                else
+                {
+                    long long startPrice = atoll(arg2);
+                    long long buyNowPrice = atoll(arg3);
+                    int activated = 0;
+                    int itemId = AddItem(session.roomId, arg1, startPrice, buyNowPrice, &activated);
+                    if (itemId > 0)
+                    {
+                        char msg[1280] = { 0 };
+                        snprintf(msg, sizeof(msg), "OK ITEM_ADDED id=%d name=%s start=%lld buy_now=%lld status=%s",
+                                 itemId, arg1, startPrice, buyNowPrice, activated ? "ACTIVE" : "PENDING");
+                        SendLine(c, msg);
+                        WriteLog("AUCTION [socket=%d]: Owner '%s' added item %d ('%s', start=%lld, buy_now=%lld) in room %d",
+                                 c, session.username, itemId, arg1, startPrice, buyNowPrice, session.roomId);
+                    }
+                    else
+                    {
+                        SendLine(c, "ERR INVALID_PRICE Gia ban ngay phai lon hon gia khoi diem > 0");
+                    }
+                }
+            }
+            // 11. Lệnh DELETE_ITEM <item_id>: chủ phòng rút vật phẩm chưa đem ra đấu giá (PENDING)
+            else if (strcmp(cmd, "DELETE_ITEM") == 0)
+            {
+                CLIENT_SESSION session;
+                if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
+                {
+                    SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
+                }
+                else if (session.roomId == -1)
+                {
+                    SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
+                }
+                else if (IsRoomOwner(session.roomId, session.username) == 0)
+                {
+                    SendLine(c, "ERR PERMISSION_DENIED Chi chu phong moi duoc xoa vat pham");
+                    WriteLog("AUCTION [socket=%d]: User '%s' DELETE_ITEM denied (not owner of room %d)", c, session.username, session.roomId);
+                }
+                else if (n != 2 || atoi(arg1) <= 0)
+                {
+                    SendLine(c, "ERR SYNTAX Usage: DELETE_ITEM <item_id>");
+                }
+                else
+                {
+                    int itemId = atoi(arg1);
+                    int res = DeleteItem(session.roomId, itemId);
+                    if (res == 1)
+                    {
+                        char msg[256] = { 0 };
+                        snprintf(msg, sizeof(msg), "OK ITEM_DELETED id=%d", itemId);
+                        SendLine(c, msg);
+                        WriteLog("AUCTION [socket=%d]: Owner '%s' deleted pending item %d in room %d", c, session.username, itemId, session.roomId);
+                    }
+                    else if (res == 0)
+                    {
+                        SendLine(c, "ERR ITEM_NOT_FOUND Khong tim thay vat pham trong phong nay");
+                    }
+                    else
+                    {
+                        SendLine(c, "ERR ITEM_CANNOT_DELETE Chi duoc xoa vat pham chua dem ra dau gia");
+                        WriteLog("AUCTION [socket=%d]: Owner '%s' failed to delete active/sold item %d", c, session.username, itemId);
+                    }
+                }
+            }
+            // 12. Lệnh LIST_ITEMS: liệt kê danh sách vật phẩm trong phòng hiện tại
+            else if (strcmp(cmd, "LIST_ITEMS") == 0)
+            {
+                CLIENT_SESSION session;
+                if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
+                {
+                    SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
+                }
+                else if (session.roomId == -1)
+                {
+                    SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
+                }
+                else
+                {
+                    ListItems(c, session.roomId);
+                    WriteLog("AUCTION [socket=%d]: User '%s' listed items in room %d", c, session.username, session.roomId);
+                }
+            }
+            // 13. Lệnh BID <so_tien>: tố giá vật phẩm đang đấu giá (lớn hơn giá hiện tại >= 10.000)
+            else if (strcmp(cmd, "BID") == 0)
+            {
+                CLIENT_SESSION session;
+                if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
+                {
+                    SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
+                }
+                else if (session.roomId == -1)
+                {
+                    SendLine(c, "ERR NOT_IN_ROOM Ban phai tham gia phong dau gia truoc khi to gia");
+                }
+                else if (IsRoomOwner(session.roomId, session.username) == 1)
+                {
+                    SendLine(c, "ERR OWNER_CANNOT_BID Chu phong khong duoc tu to gia vat pham cua minh");
+                }
+                else if (n != 2 || atoll(arg1) <= 0)
+                {
+                    SendLine(c, "ERR SYNTAX Usage: BID <amount>");
+                }
+                else
+                {
+                    long long amount = atoll(arg1);
+                    long long minRequired = 0;
+                    int res = PlaceBid(session.roomId, session.username, amount, &minRequired);
+                    if (res == 1)
+                    {
+                        char msg[256] = { 0 };
+                        snprintf(msg, sizeof(msg), "OK BID_ACCEPTED amount=%lld", amount);
+                        SendLine(c, msg);
+                        WriteLog("AUCTION [socket=%d]: User '%s' bid %lld in room %d", c, session.username, amount, session.roomId);
+                    }
+                    else if (res == -1)
+                    {
+                        SendLine(c, "ERR NO_ACTIVE_ITEM Hien khong co vat pham nao dang dau gia trong phong");
+                    }
+                    else
+                    {
+                        char msg[256] = { 0 };
+                        snprintf(msg, sizeof(msg), "ERR BID_TOO_LOW Gia dat phai >= %lld (tang toi thieu 10000)", minRequired);
+                        SendLine(c, msg);
+                        WriteLog("AUCTION [socket=%d]: User '%s' bid %lld rejected (min=%lld)", c, session.username, amount, minRequired);
+                    }
+                }
+            }
+            // 14. Lệnh BUY_NOW: mua trực tiếp vật phẩm đang đấu giá không qua đấu giá
+            else if (strcmp(cmd, "BUY_NOW") == 0)
+            {
+                CLIENT_SESSION session;
+                if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
+                {
+                    SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
+                }
+                else if (session.roomId == -1)
+                {
+                    SendLine(c, "ERR NOT_IN_ROOM Ban phai tham gia phong dau gia truoc khi mua ngay");
+                }
+                else if (IsRoomOwner(session.roomId, session.username) == 1)
+                {
+                    SendLine(c, "ERR OWNER_CANNOT_BUY Chu phong khong duoc mua vat pham cua chinh minh");
+                }
+                else
+                {
+                    int res = BuyNow(session.roomId, session.username);
+                    if (res == 1)
+                    {
+                        SendLine(c, "OK BUY_NOW_SUCCESS Ban da mua thanh cong vat pham");
+                        WriteLog("AUCTION [socket=%d]: User '%s' bought active item directly in room %d", c, session.username, session.roomId);
+                    }
+                    else
+                    {
+                        SendLine(c, "ERR NO_ACTIVE_ITEM Hien khong co vat pham nao dang dau gia trong phong");
+                    }
                 }
             }
             // ==================== [PHASE 1: Các lệnh test truyền dòng] ====================
@@ -377,14 +565,22 @@ void *ClientThread(void *arg)
     return NULL;
 }
 
-int main()
+// int main() // [Phase 1-4]
+int main(int argc, char** argv) // [Phase 5] hỗ trợ truyền ./server [bid_timeout_sec] [warn_interval_sec]
 {
+    int bidTimeout = DEFAULT_BID_TIMEOUT_SEC;
+    int warnInterval = DEFAULT_WARN_INTERVAL_SEC;
+    if (argc >= 2 && atoi(argv[1]) > 0) bidTimeout = atoi(argv[1]);
+    if (argc >= 3 && atoi(argv[2]) > 0) warnInterval = atoi(argv[2]);
+
     // khởi tạo các module dùng chung của server
     InitLogger();
     // g_clientMutex = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t)); // [Phase 1]
     // pthread_mutex_init(g_clientMutex, NULL);                              // [Phase 1]
-    InitAuth();  // [Phase 2] nạp tài khoản từ users.txt
-    InitRooms(); // [Phase 3] khởi tạo danh sách phòng
+    InitAuth();    // [Phase 2] nạp tài khoản từ users.txt
+    InitRooms();   // [Phase 3] khởi tạo danh sách phòng
+    InitAuction(); // [Phase 4] khởi tạo module vật phẩm & đấu giá
+    StartAuctionTimer(bidTimeout, warnInterval); // [Phase 5] chạy luồng đếm ngược đấu giá
 
     // cấu hình địa chỉ server lắng nghe trên mọi IP ở cổng 5555
     SOCKADDR_IN saddr;
@@ -432,8 +628,9 @@ int main()
 
     // pthread_mutex_destroy(g_clientMutex); // [Phase 1]
     // free(g_clientMutex);                  // [Phase 1]
-    CloseRooms(); // [Phase 3]
-    CloseAuth();  // [Phase 2]
+    CloseAuction(); // [Phase 4]
+    CloseRooms();   // [Phase 3]
+    CloseAuth();    // [Phase 2]
     CloseLogger();
     return 0;
 }

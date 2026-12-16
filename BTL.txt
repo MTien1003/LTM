@@ -27,5 +27,28 @@ Yêu cầu:
 - Mua trực tiếp: 1 điểm
 - Ghi log hoạt động: 1 điểm
 
+Giai đoạn 1 – Khung mạng, Truyền dòng & Ghi Log (3 điểm):
+    Viết khung TCP Server đa luồng (pthread_create cho mỗi client) + pthread_mutex_t bảo vệ dữ liệu chung.
+    Viết hàm SendLine(), RecvLine() xử lý truyền dòng (\n).
+    Viết hàm WriteLog() ghi file auction.log.
 
+
+Giai đoạn 2 – Đăng ký, Đăng nhập & Quản lý phiên (4 điểm):
+    Cài đặt nạp/lưu file users.txt.
+    Xử lý REGISTER, LOGIN, LOGOUT và gắn trạng thái vào từng socket client.
+
+
+Giai đoạn 3 – Quản lý Phòng & Kiểm soát quyền (5 điểm):
+    Cài đặt CREATE_ROOM, LIST_ROOMS, JOIN_ROOM, LEAVE_ROOM.
+    Kiểm tra chặt chẽ điều kiện: phải đăng nhập, 1 thời điểm chỉ ở 1 phòng, phân biệt chủ phòng và khách.
+
+
+Giai đoạn 4 – Quản lý Vật phẩm, Tố giá & Mua ngay (7 điểm):
+    Cài đặt ADD_ITEM, DELETE_ITEM, LIST_ITEMS.
+    Cài đặt BID (kiểm tra bước giá ≥10.000) và BUY_NOW, gửi thông báo BroadcastRoom().
+
+
+Giai đoạn 5 – Luồng Timer đếm ngược 3 phút & Hoàn thiện Client (1 điểm + Tích hợp):
+    Viết AuctionTimerThread tự động đếm thời gian, gửi 3 lần thông báo cảnh báo và tự động chuyển vật phẩm tiếp theo trong hàng đợi.
+    Viết chương trình client.c (2 luồng: 1 luồng nhập lệnh/menu, 1 luồng nhận thông báo real-time từ server).
 
