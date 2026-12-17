@@ -15,6 +15,7 @@
 #include <netinet/in.h>
 #include <string.h>
 #include <unistd.h>
+#include <signal.h>
 
 #include "net_utils.h"
 #include "logger.h"
@@ -172,6 +173,15 @@ void *ClientThread(void *arg)
             // 3. Lệnh LOGOUT
             else if (strcmp(cmd, "LOGOUT") == 0)
             {
+                // nếu đang ở trong phòng thì phải rời phòng trước khi đăng xuất,
+                // tránh socket vẫn nằm trong danh sách thành viên (vẫn nhận broadcast, bị tính vào 2 phòng)
+                CLIENT_SESSION session;
+                if (GetSession(c, &session) == 1 && session.isLoggedIn == 1 && session.roomId != -1)
+                {
+                    LeaveRoom(c, session.username, session.roomId);
+                    WriteLog("ROOM [socket=%d]: User '%s' auto-left room %d due to logout", c, session.username, session.roomId);
+                }
+
                 char username[128] = {0};
                 int res = LogoutSession(c, username);
                 if (res == 1)
@@ -572,6 +582,10 @@ int main(int argc, char** argv) // [Phase 5] hỗ trợ truyền ./server [bid_t
     int warnInterval = DEFAULT_WARN_INTERVAL_SEC;
     if (argc >= 2 && atoi(argv[1]) > 0) bidTimeout = atoi(argv[1]);
     if (argc >= 3 && atoi(argv[2]) > 0) warnInterval = atoi(argv[2]);
+
+    // bỏ qua SIGPIPE: khi send() tới client vừa ngắt kết nối, send() chỉ trả về -1 (EPIPE)
+    // thay vì kernel gửi SIGPIPE làm sập toàn bộ tiến trình server
+    signal(SIGPIPE, SIG_IGN);
 
     // khởi tạo các module dùng chung của server
     InitLogger();

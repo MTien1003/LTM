@@ -9,6 +9,7 @@
 #include <string.h>
 #include <pthread.h>
 #include <unistd.h>
+#include <signal.h>
 #include <sys/socket.h>
 #include <arpa/inet.h>
 #include <netinet/in.h>
@@ -72,6 +73,9 @@ void* RecvThread(void* arg)
 
 int main(int argc, char** argv)
 {
+    // bỏ qua SIGPIPE: nếu server đã tắt, SendLine() trả về lỗi để in thông báo thay vì client bị kill
+    signal(SIGPIPE, SIG_IGN);
+
     const char* serverIp = "127.0.0.1";
     int serverPort = 5555;
 

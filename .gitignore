@@ -1,7 +1,11 @@
-# Build output
-server
-test_phase1
-test_phase2
+# Build output (Makefile TARGETS)
+/server
+/client
+/test_phase1
+/test_phase2
+/test_phase3
+/test_phase4
+/test_phase5
 *.dSYM/
 *.o
 
