@@ -377,6 +377,20 @@ int BuyNow(int roomId, const char* username)
     return 1;
 }
 
+// kiểm tra username có đang giữ giá cao nhất của vật phẩm đang ACTIVE trong roomId không
+int IsHighestBidder(int roomId, const char* username)
+{
+    int result = 0;
+    pthread_mutex_lock(g_auctionMutex);
+    int idx = FindActiveItemIndexLocked(roomId);
+    if (idx != -1 && g_items[idx].hasBid == 1 && strcmp(g_items[idx].highestBidder, username) == 0)
+    {
+        result = 1;
+    }
+    pthread_mutex_unlock(g_auctionMutex);
+    return result;
+}
+
 // ==================== [PHASE 5: Luồng Timer đếm ngược & Cảnh báo 3 lần] ====================
 void* AuctionTimerThread(void* arg)
 {

@@ -172,6 +172,21 @@ void *ClientThread(void *arg)
             // 3. Lệnh LOGOUT
             else if (strcmp(cmd, "LOGOUT") == 0)
             {
+                CLIENT_SESSION curSession;
+                if (GetSession(c, &curSession) == 1 && curSession.isLoggedIn == 1 && curSession.roomId != -1)
+                {
+                    // chặn đăng xuất nếu đang là người giữ giá cao nhất của vật phẩm đang đấu giá
+                    if (IsHighestBidder(curSession.roomId, curSession.username) == 1)
+                    {
+                        SendLine(c, "ERR CANNOT_LOGOUT Ban dang giu gia cao nhat, khong the dang xuat luc nay");
+                        WriteLog("AUTH [socket=%d]: User '%s' logout denied (highest bidder in room %d)", c, curSession.username, curSession.roomId);
+                        continue;
+                    }
+                    // nếu không phải người giữ giá cao nhất -> tự động rời phòng trước khi đăng xuất
+                    LeaveRoom(c, curSession.username, curSession.roomId);
+                    WriteLog("ROOM [socket=%d]: User '%s' auto-left room %d on logout", c, curSession.username, curSession.roomId);
+                }
+
                 char username[128] = {0};
                 int res = LogoutSession(c, username);
                 if (res == 1)
@@ -304,6 +319,12 @@ void *ClientThread(void *arg)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
                 }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
+                }
                 else
                 {
                     int oldRoomId = session.roomId;
@@ -327,6 +348,12 @@ void *ClientThread(void *arg)
                 else if (session.roomId == -1)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
+                }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
                 }
                 else
                 {
@@ -388,6 +415,12 @@ void *ClientThread(void *arg)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
                 }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
+                }
                 else if (IsRoomOwner(session.roomId, session.username) == 0)
                 {
                     SendLine(c, "ERR PERMISSION_DENIED Chi chu phong moi duoc xoa vat pham");
@@ -430,6 +463,12 @@ void *ClientThread(void *arg)
                 else if (session.roomId == -1)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
+                }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
                 }
                 else
                 {

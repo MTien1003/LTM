@@ -305,3 +305,64 @@
 [2026-12-16 19:56:26] TIMER_BROADCAST: BROADCAST [Room 1] CANH BAO LAN 3: Vat pham 'k' (id=3) gia hien tai 2 (leader=chua_co)!
 [2026-12-16 19:56:29] AUCTION [Room 1]: Item 3 ('k') EXPIRED (no bids)
 [2026-12-16 19:56:29] TIMER_BROADCAST: BROADCAST [Room 1] HET GIO! Khong co ai dat gia cho vat pham 'k' (id=3).
+[2026-12-17 23:45:31] AUTH: Loaded 3 accounts from users.txt
+[2026-12-17 23:45:31] ROOM: Room Manager initialized
+[2026-12-17 23:45:31] AUCTION: Auction Engine initialized
+[2026-12-17 23:45:31] START: Auction Server listening on port 5555...
+[2026-12-17 23:45:31] TIMER: Auction timer started (bid_timeout=180s, warn_interval=10s)
+[2026-12-17 23:47:53] CONNECT: Client 127.0.0.1:34270 connected (socket=4)
+[2026-12-17 23:49:32] CONNECT: Client 127.0.0.1:48092 connected (socket=5)
+[2026-12-17 23:50:18] CONNECT: Client 127.0.0.1:57876 connected (socket=6)
+[2026-12-17 23:51:23] RECV [socket=4, 127.0.0.1:34270]: LOGIN alice 123456
+[2026-12-17 23:51:23] AUTH [socket=4]: User 'alice' logged in successfully
+[2026-12-17 23:51:30] RECV [socket=5, 127.0.0.1:48092]: LOGIN bob 123456
+[2026-12-17 23:51:30] AUTH [socket=5]: User 'bob' logged in successfully
+[2026-12-17 23:51:41] RECV [socket=6, 127.0.0.1:57876]: LOGIN tien 123456
+[2026-12-17 23:51:41] AUTH [socket=6]: User 'tien' logged in successfully
+[2026-12-17 23:52:17] RECV [socket=4, 127.0.0.1:34270]: CREATE_ROOM CongNghe
+[2026-12-17 23:52:17] ROOM [socket=4]: User 'alice' created and joined room 1 ('CongNghe')
+[2026-12-17 23:52:45] RECV [socket=4, 127.0.0.1:34270]: ADD_ITEM MayTinh 100000 1000000
+[2026-12-17 23:52:45] AUCTION [Room 1]: Started auction for item 1 ('MayTinh')
+[2026-12-17 23:52:45] AUCTION [socket=4]: Owner 'alice' added item 1 ('MayTinh', start=100000, buy_now=1000000) in room 1
+[2026-12-17 23:53:25] RECV [socket=4, 127.0.0.1:34270]: ADD_ITEM MayTinh 100000 1000000[D[D[D[D[D[[D[D[D[D[D[D[D[D[D[D[D
+[2026-12-17 23:53:25] AUCTION [socket=4]: Owner 'alice' added item 2 ('MayTinh', start=100000, buy_now=1000000) in room 1
+[2026-12-17 23:53:56] RECV [socket=4, 127.0.0.1:34270]: LIST_ITEMS
+[2026-12-17 23:53:56] AUCTION [socket=4]: User 'alice' listed items in room 1
+[2026-12-17 23:54:09] RECV [socket=4, 127.0.0.1:34270]: DELETE_ITEM 1
+[2026-12-17 23:54:09] AUCTION [socket=4]: Owner 'alice' failed to delete active/sold item 1
+[2026-12-17 23:54:17] RECV [socket=4, 127.0.0.1:34270]: DELETE_ITEM 2
+[2026-12-17 23:54:17] AUCTION [socket=4]: Owner 'alice' deleted pending item 2 in room 1
+[2026-12-17 23:54:33] RECV [socket=6, 127.0.0.1:57876]: JOIN_ROOM 1
+[2026-12-17 23:54:33] ROOM [socket=6]: User 'tien' joined room 1 ('CongNghe')
+[2026-12-17 23:54:56] RECV [socket=6, 127.0.0.1:57876]: BID 120000
+[2026-12-17 23:54:56] AUCTION [socket=6]: User 'tien' bid 120000 in room 1
+[2026-12-17 23:55:07] RECV [socket=5, 127.0.0.1:48092]: JOIN_ROOM 1
+[2026-12-17 23:55:07] ROOM [socket=5]: User 'bob' joined room 1 ('CongNghe')
+[2026-12-17 23:55:21] RECV [socket=5, 127.0.0.1:48092]: BID 140000
+[2026-12-17 23:55:21] AUCTION [socket=5]: User 'bob' bid 140000 in room 1
+[2026-12-17 23:55:41] RECV [socket=4, 127.0.0.1:34270]: BID 160000
+[2026-12-17 23:56:23] RECV [socket=5, 127.0.0.1:48092]: LEAVE_ROOM
+[2026-12-17 23:56:23] ROOM [socket=5]: User 'bob' left room 1
+[2026-12-17 23:56:42] RECV [socket=6, 127.0.0.1:57876]: LIST_ITEMS
+[2026-12-17 23:56:42] AUCTION [socket=6]: User 'tien' listed items in room 1
+[2026-12-17 23:57:49] RECV [socket=5, 127.0.0.1:48092]: JOIN_ROOM 1
+[2026-12-17 23:57:49] ROOM [socket=5]: User 'bob' joined room 1 ('CongNghe')
+[2026-12-17 23:58:16] RECV [socket=5, 127.0.0.1:48092]: LEAVE_ROOM
+[2026-12-17 23:58:16] ROOM [socket=5]: User 'bob' left room 1
+[2026-12-17 23:58:21] TIMER_BROADCAST: BROADCAST [Room 1] CANH BAO LAN 1: Vat pham 'MayTinh' (id=1) gia hien tai 140000 (leader=bob)!
+[2026-12-17 23:58:25] RECV [socket=5, 127.0.0.1:48092]: JOIN_ROOM
+[2026-12-17 23:58:31] TIMER_BROADCAST: BROADCAST [Room 1] CANH BAO LAN 2: Vat pham 'MayTinh' (id=1) gia hien tai 140000 (leader=bob)!
+[2026-12-17 23:58:37] RECV [socket=5, 127.0.0.1:48092]: JOIN_ROOM 1
+[2026-12-17 23:58:37] ROOM [socket=5]: User 'bob' joined room 1 ('CongNghe')
+[2026-12-17 23:58:41] TIMER_BROADCAST: BROADCAST [Room 1] CANH BAO LAN 3: Vat pham 'MayTinh' (id=1) gia hien tai 140000 (leader=bob)!
+[2026-12-17 23:58:51] AUCTION [Room 1]: Item 1 ('MayTinh') SOLD to 'bob' for 140000 (timeout)
+[2026-12-17 23:58:51] TIMER_BROADCAST: BROADCAST [Room 1] CHOT PHIEN! bob CHIEN THANG vat pham 'MayTinh' (id=1) voi gia 140000!
+[2026-12-17 23:59:02] ROOM [socket=5]: User 'bob' auto-left room 1 due to disconnect
+[2026-12-17 23:59:02] DISCONNECT: Client 127.0.0.1:48092 disconnected (socket=5)
+[2026-12-17 23:59:02] SESSION: Auto-logout user 'bob' due to disconnect (socket=5)
+[2026-12-17 23:59:09] ROOM [socket=6]: User 'tien' auto-left room 1 due to disconnect
+[2026-12-17 23:59:09] DISCONNECT: Client 127.0.0.1:57876 disconnected (socket=6)
+[2026-12-17 23:59:09] SESSION: Auto-logout user 'tien' due to disconnect (socket=6)
+[2026-12-17 23:59:12] ROOM [socket=4]: User 'alice' auto-left room 1 due to disconnect
+[2026-12-17 23:59:12] DISCONNECT: Client 127.0.0.1:34270 disconnected (socket=4)
+[2026-12-17 23:59:12] SESSION: Auto-logout user 'alice' due to disconnect (socket=4)
