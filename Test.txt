@@ -1,0 +1,260 @@
+========================================================================
+DANH SÁCH KỊCH BẢN KIỂM THỬ THỰC TẾ - ỨNG DỤNG ĐẤU GIÁ TRỰC TUYẾN (IT4062)
+========================================================================
+Chuẩn bị môi trường test trên WSL/Ubuntu:
+  - Biên dịch: make clean && make
+  - Chạy server chế độ test nhanh (chờ 10s, cảnh báo cách nhau 3s):
+      ./server 10 3
+  - Chạy server đúng chuẩn đề bài (3 phút = 180s, cảnh báo cách nhau 10s):
+      ./server
+  - Mở 3-4 terminal client:
+      ./client
+
+------------------------------------------------------------------------
+NHÓM 1: TRUYỀN DÒNG TCP & KẾT NỐI MẠNG (Stream Framing & Socket I/O)
+------------------------------------------------------------------------
+[ ] TC1.1 - Dính gói TCP (Sticky packets):
+    Gửi 2 lệnh liền nhau trong 1 lần send ("PING\nECHO hello\n") -> Chạy ./test_phase1.
+    Kỳ vọng: Server tách và trả về đủ 2 phản hồi riêng biệt.
+
+[ ] TC1.2 - Phân mảnh gói TCP (Fragmented packets):
+    Cắt 1 lệnh thành nhiều mảnh rời nhau rồi gửi -> Chạy ./test_phase1.
+    Kỳ vọng: Server chờ ghép đủ tới '\n' mới xử lý, không bị cắt cụt lệnh.
+
+[ ] TC1.3 - Dữ liệu rác / dòng trống / sai chữ hoa-thường:
+    Bấm Enter trống nhiều lần; gõ "login alice 123" (chữ thường); gõ "ABC XYZ".
+    Kỳ vọng: Dòng trống bị bỏ qua; lệnh sai trả về ERR INVALID_COMMAND; Server không crash.
+
+[ ] TC1.4 - Nhiều client kết nối đồng thời:
+    Mở cùng lúc 3-5 cửa sổ ./client kết nối vào server.
+    Kỳ vọng: Tất cả đều nhận được dòng chào và thao tác độc lập không bị treo/chờ nhau.
+
+[ ] TC1.5 - Khởi động lại Server ngay lập tức:
+    Tắt server bằng Ctrl+C rồi chạy lại ./server ngay.
+    Kỳ vọng: Bind lại cổng 5555 thành công ngay (không báo lỗi Address already in use).
+
+------------------------------------------------------------------------
+NHÓM 2: ĐĂNG KÝ & QUẢN LÝ TÀI KHOẢN (users.txt)
+------------------------------------------------------------------------
+[ ] TC2.1 - Đăng ký tài khoản mới hợp lệ:
+    Gõ: REGISTER alice 123456
+    Kỳ vọng: OK REGISTER_SUCCESS; kiểm tra file users.txt có dòng "alice 123456".
+
+[ ] TC2.2 - Đăng ký trùng tên tài khoản:
+    Gõ: REGISTER alice 999999
+    Kỳ vọng: ERR ACCOUNT_EXISTS.
+
+[ ] TC2.3 - Sai cú pháp đăng ký (thiếu hoặc thừa tham số):
+    Gõ: REGISTER alice   |   REGISTER alice 123 456
+    Kỳ vọng: ERR SYNTAX Usage: REGISTER <username> <password>.
+
+[ ] TC2.4 - Lưu trữ bền vững sau khi tắt/bật Server:
+    Tắt ./server đi bật lại, sau đó thử LOGIN alice 123456.
+    Kỳ vọng: Server log "Loaded N accounts from users.txt" và đăng nhập thành công.
+
+------------------------------------------------------------------------
+NHÓM 3: ĐĂNG NHẬP, ĐĂNG XUẤT & QUẢN LÝ PHIÊN (Session)
+------------------------------------------------------------------------
+[ ] TC3.1 - Đăng nhập tài khoản không tồn tại:
+    Gõ: LOGIN nobody 123456
+    Kỳ vọng: ERR USER_NOT_FOUND.
+
+[ ] TC3.2 - Đăng nhập sai mật khẩu:
+    Gõ: LOGIN alice saipass
+    Kỳ vọng: ERR WRONG_PASSWORD.
+
+[ ] TC3.3 - Đăng nhập thành công & kiểm tra phiên:
+    Gõ: LOGIN alice 123456  ->  WHOAMI
+    Kỳ vọng: OK LOGIN_SUCCESS  ->  OK SESSION user=alice room=-1.
+
+[ ] TC3.4 - Đăng nhập chồng trên cùng 1 terminal:
+    Đang đăng nhập alice, gõ tiếp: LOGIN bob 123456
+    Kỳ vọng: ERR ALREADY_LOGGED_IN.
+
+[ ] TC3.5 - Chặn đăng nhập 1 tài khoản ở 2 máy/terminal cùng lúc:
+    Terminal 1 đang login alice; Terminal 2 gõ: LOGIN alice 123456
+    Kỳ vọng: Terminal 2 nhận ERR USER_ALREADY_ONLINE.
+
+[ ] TC3.6 - Đăng xuất khi chưa đăng nhập:
+    Ở terminal mới kết nối, gõ: LOGOUT  hoặc  WHOAMI
+    Kỳ vọng: ERR NOT_LOGGED_IN.
+
+[ ] TC3.7 - Đăng xuất chủ động rồi đăng nhập ở nơi khác:
+    Terminal 1 gõ: LOGOUT -> Terminal 2 gõ: LOGIN alice 123456
+    Kỳ vọng: Terminal 2 đăng nhập thành công.
+
+[ ] TC3.8 - Ngắt kết nối đột ngột (Crash / Ctrl+C / Rớt mạng):
+    Terminal 1 đang login alice, bấm Ctrl+C tắt ngang (không gõ LOGOUT/QUIT).
+    Kỳ vọng: Server log "Auto-logout user 'alice' due to disconnect"; Terminal 2 login alice được ngay.
+
+------------------------------------------------------------------------
+NHÓM 4: PHÒNG ĐẤU GIÁ & KIỂM SOÁT QUYỀN TRUY CẬP
+------------------------------------------------------------------------
+[ ] TC4.1 - Chặn mọi thao tác phòng/đấu giá khi chưa đăng nhập:
+    Chưa LOGIN mà gõ: CREATE_ROOM A | LIST_ROOMS | JOIN_ROOM 1 | ADD_ITEM ... | BID 50000 | BUY_NOW
+    Kỳ vọng: Tất cả đều trả về ERR NOT_LOGGED_IN.
+
+[ ] TC4.2 - Liệt kê phòng khi chưa có phòng nào:
+    Sau khi LOGIN, gõ: LIST_ROOMS
+    Kỳ vọng: OK ROOM_LIST 0 và END_LIST.
+
+[ ] TC4.3 - Tạo phòng đấu giá:
+    Alice gõ: CREATE_ROOM CongNghe  ->  WHOAMI
+    Kỳ vọng: OK ROOM_CREATED id=1 ...; WHOAMI hiện room=1 (chủ phòng tự vào phòng).
+
+[ ] TC4.4 - Ràng buộc "tại 1 thời điểm chỉ tham gia tối đa 1 phòng":
+    Alice đang ở phòng 1, gõ tiếp: CREATE_ROOM Phong2  hoặc  JOIN_ROOM 2
+    Kỳ vọng: ERR ALREADY_IN_ROOM.
+
+[ ] TC4.5 - Tham gia phòng & thông báo realtime:
+    Bob gõ: LIST_ROOMS -> thấy phòng 1 -> gõ: JOIN_ROOM 1
+    Kỳ vọng: Bob nhận OK ROOM_JOINED (kèm thông tin vật phẩm đang ACTIVE nếu có);
+             Alice nhận ngay NOTIFY [Room 1] bob da tham gia phong (members=2).
+
+[ ] TC4.6 - Tham gia phòng không tồn tại hoặc ID sai định dạng:
+    Gõ: JOIN_ROOM 999  |  JOIN_ROOM abc  |  JOIN_ROOM -5
+    Kỳ vọng: ERR ROOM_NOT_FOUND / ERR SYNTAX.
+
+[ ] TC4.7 - Rời phòng khi chưa ở phòng nào:
+    Gõ: LEAVE_ROOM  |  ROOM_INFO
+    Kỳ vọng: ERR NOT_IN_ROOM.
+
+[ ] TC4.8 - Rời phòng bình thường & chuyển sang phòng khác:
+    Bob gõ: LEAVE_ROOM -> Alice nhận NOTIFY bob da roi phong (members=1).
+    Sau đó Bob gọi CREATE_ROOM ThoiTrang hoặc JOIN_ROOM 2.
+    Kỳ vọng: Thành công, WHOAMI của Bob cập nhật sang room mới.
+
+[ ] TC4.9 - Đang trong phòng mà LOGOUT hoặc bấm Ctrl+C tắt ngang:
+    Bob đang trong phòng 1, bấm Ctrl+C (hoặc gõ LOGOUT).
+    Kỳ vọng: Server tự động xóa Bob khỏi phòng 1, giảm members, Alice nhận NOTIFY bob da roi phong.
+
+[ ] TC4.10 - Cô lập thông báo giữa nhiều phòng song song:
+    Tạo Phòng 1 (Alice + Bob) và Phòng 2 (Charlie + Dave).
+    Bob đặt giá ở Phòng 1.
+    Kỳ vọng: Chỉ Alice & Bob nhận BROADCAST; Charlie & Dave ở Phòng 2 KHÔNG bị nhận nhầm.
+
+------------------------------------------------------------------------
+NHÓM 5: QUẢN LÝ VẬT PHẨM (Hàng đợi & Phân quyền Chủ phòng)
+------------------------------------------------------------------------
+[ ] TC5.1 - Phân quyền: Khách không được thêm/xóa vật phẩm:
+    Bob (không phải chủ phòng 1) gõ: ADD_ITEM Loa 50000 100000  |  DELETE_ITEM 1
+    Kỳ vọng: ERR PERMISSION_DENIED.
+
+[ ] TC5.2 - Giá vật phẩm không hợp lệ:
+    Alice gõ: ADD_ITEM SP1 0 100000 | ADD_ITEM SP1 -5000 100000 | ADD_ITEM SP1 100000 100000 | ADD_ITEM SP1 200000 100000
+    Kỳ vọng: Đều bị chặn ERR INVALID_PRICE (yêu cầu buy_now > start > 0).
+
+[ ] TC5.3 - Đăng bán lần lượt & tự động kích hoạt món đầu tiên:
+    Alice gõ:
+      ADD_ITEM iPhone15 100000 500000  (status=ACTIVE, cả phòng nhận BROADCAST bắt đầu)
+      ADD_ITEM MacBook  200000 800000  (status=PENDING, nằm chờ trong hàng đợi)
+      ADD_ITEM AirPods  50000  150000  (status=PENDING)
+    Gõ: LIST_ITEMS -> kiểm tra đúng thứ tự và trạng thái.
+
+[ ] TC5.4 - Xóa vật phẩm đang đấu giá (ACTIVE):
+    Alice gõ: DELETE_ITEM 1 (iPhone15 đang ACTIVE)
+    Kỳ vọng: ERR ITEM_CANNOT_DELETE.
+
+[ ] TC5.5 - Rút/Xóa vật phẩm chưa đem ra đấu giá (PENDING):
+    Alice gõ: DELETE_ITEM 2 (MacBook đang PENDING)
+    Kỳ vọng: OK ITEM_DELETED id=2; gọi LIST_ITEMS không còn MacBook.
+
+[ ] TC5.6 - Xóa vật phẩm không tồn tại hoặc thuộc phòng khác:
+    Alice gõ: DELETE_ITEM 999
+    Kỳ vọng: ERR ITEM_NOT_FOUND.
+
+[ ] TC5.7 - Chủ phòng rời phòng rồi quay lại vẫn giữ quyền quản lý:
+    Alice LEAVE_ROOM rồi JOIN_ROOM 1 lại, sau đó gọi ADD_ITEM.
+    Kỳ vọng: Vẫn được phép thêm vật phẩm bình thường.
+
+------------------------------------------------------------------------
+NHÓM 6: TỐ GIÁ (BID) & MUA TRỰC TIẾP (BUY_NOW)
+------------------------------------------------------------------------
+[ ] TC6.1 - BID / BUY_NOW khi phòng không có vật phẩm đang ACTIVE:
+    Ở phòng mới tạo chưa thêm đồ (hoặc đã bán hết đồ), Bob gõ: BID 50000  |  BUY_NOW
+    Kỳ vọng: ERR NO_ACTIVE_ITEM.
+
+[ ] TC6.2 - Chủ phòng tự tố giá / tự mua đồ của mình:
+    Alice (chủ phòng 1) gõ: BID 200000  |  BUY_NOW
+    Kỳ vọng: ERR OWNER_CANNOT_BID / ERR OWNER_CANNOT_BUY.
+
+[ ] TC6.3 - Sai cú pháp BID:
+    Bob gõ: BID  |  BID abc  |  BID -10000  |  BID 120000 130000
+    Kỳ vọng: ERR SYNTAX Usage: BID <amount>.
+
+[ ] TC6.4 - Kiểm tra bước giá tối thiểu 10.000 đồng (Biên dưới):
+    Vật phẩm có giá hiện tại = 100000.
+    Bob gõ: BID 100000  |  BID 109999
+    Kỳ vọng: ERR BID_TOO_LOW Gia dat phai >= 110000.
+
+[ ] TC6.5 - Đặt giá đúng biên +10.000 đồng:
+    Bob gõ: BID 110000
+    Kỳ vọng: OK BID_ACCEPTED; cả phòng nhận BROADCAST bob dat gia 110000.
+
+[ ] TC6.6 - Nhiều người cạnh tranh tố giá liên tiếp:
+    Bob: BID 110000 -> Charlie: BID 120000 -> Bob: BID 150000
+    Kỳ vọng: Mọi người trong phòng nhận đầy đủ BROADCAST; LIST_ITEMS hiển thị leader=bob, current=150000.
+
+[ ] TC6.7 - Tố giá số tiền rất lớn (kiểm tra tràn số int 32-bit):
+    Thêm vật phẩm giá khởi điểm 2000000000 (2 tỷ), giá bán ngay 5000000000 (5 tỷ).
+    Bob gõ: BID 3000000000
+    Kỳ vọng: Hiển thị chính xác 3000000000, không bị âm hay tràn số.
+
+[ ] TC6.8 - Mua trực tiếp (BUY_NOW) & tự động chuyển vật phẩm tiếp theo:
+    Trong lúc iPhone15 đang đấu giá (và AirPods đang PENDING), Charlie gõ: BUY_NOW
+    Kỳ vọng:
+      1. Charlie nhận OK BUY_NOW_SUCCESS.
+      2. Cả phòng nhận BROADCAST Charlie MUA NGAY iPhone15 giá 500000, phiên kết thúc.
+      3. Cả phòng nhận ngay BROADCAST bắt đầu đấu giá vật phẩm tiếp theo: AirPods.
+      4. Gọi LIST_ITEMS: iPhone15 là SOLD, AirPods là ACTIVE.
+
+[ ] TC6.9 - Thử xóa vật phẩm đã bán (SOLD):
+    Alice gõ: DELETE_ITEM 1 (iPhone15 đã SOLD)
+    Kỳ vọng: ERR ITEM_CANNOT_DELETE.
+
+------------------------------------------------------------------------
+NHÓM 7: BỘ ĐẾM THỜI GIAN (Timer 3 phút & Cảnh báo 3 lần)
+(Khuyến nghị chạy ./server 10 3 hoặc ./server 4 2 để test nhanh)
+------------------------------------------------------------------------
+[ ] TC7.1 - Hết giờ nhưng KHÔNG có ai đặt giá:
+    Alice thêm vật phẩm 1 và vật phẩm 2. Không ai gõ BID.
+    Kỳ vọng: Sau 10s -> CANH BAO LAN 1 -> (+3s) LAN 2 -> (+3s) LAN 3 -> (+3s) HET GIO (EXPIRED)
+             -> Tự động chuyển sang vật phẩm 2.
+
+[ ] TC7.2 - Hết giờ và CÓ người đặt giá cao nhất:
+    Bob gõ BID 120000, sau đó không ai trả cao hơn.
+    Kỳ vọng: Sau 10s -> CANH BAO LAN 1 -> LAN 2 -> LAN 3 -> CHOT PHIEN! bob CHIEN THANG (SOLD)
+             -> Tự động chuyển sang vật phẩm kế tiếp.
+
+[ ] TC7.3 - Reset Timer khi có người trả giá mới giữa lúc đang cảnh báo:
+    Bob gõ BID 120000 -> đợi phát CANH BAO LAN 1 và LAN 2 -> Charlie gõ BID 140000.
+    Kỳ vọng: KHÔNG phát LAN 3 ngay; Timer reset về 0, đợi đủ 10s mới phát lại CANH BAO LAN 1 (leader=charlie).
+
+[ ] TC7.4 - Mua ngay (BUY_NOW) giữa lúc đang cảnh báo:
+    Đang ở CANH BAO LAN 2 thì Bob gõ BUY_NOW.
+    Kỳ vọng: Chốt đơn ngay cho Bob, dừng chuỗi cảnh báo của vật phẩm đó và chuyển sang món tiếp theo.
+
+[ ] TC7.5 - Người mới vào phòng giữa chừng (khi món đang đấu giá):
+    Dave JOIN_ROOM 1 lúc vật phẩm đang có giá 140000 (leader=charlie).
+    Kỳ vọng: Dave nhận ngay NOTIFY thông tin vật phẩm hiện tại để kịp tham gia BID.
+
+[ ] TC7.6 - Chặn người giữ giá cao nhất chủ động rời phòng / đăng xuất:
+    Bob đang giữ giá cao nhất (leader=bob) -> gõ: LEAVE_ROOM  và  LOGOUT.
+    Kỳ vọng: Bị chặn ERR CANNOT_LEAVE / ERR CANNOT_LOGOUT.
+    Sau đó Charlie gõ BID cao hơn Bob -> Bob gọi lại LEAVE_ROOM thành công.
+
+[ ] TC7.7 - Người giữ giá cao nhất bị rớt mạng (Ctrl+C) trước khi hết giờ:
+    Bob đang giữ giá cao nhất -> bấm Ctrl+C tắt ngang client.
+    Kỳ vọng: Lượt trả giá của Bob vẫn có hiệu lực; hết 3 lần cảnh báo không ai trả cao hơn
+             thì Bob vẫn là người chiến thắng (CHOT PHIEN! bob CHIEN THANG).
+
+------------------------------------------------------------------------
+NHÓM 8: GHI LOG HOẠT ĐỘNG (server.log)
+------------------------------------------------------------------------
+[ ] TC8.1 - Kiểm tra đầy đủ và an toàn đa luồng của file server.log:
+    Sau khi test xong các nhóm trên, chạy: cat server.log
+    Kỳ vọng:
+      - Ghi đầy đủ: CONNECT, REGISTER, LOGIN, LOGOUT, CREATE_ROOM, JOIN_ROOM, LEAVE_ROOM,
+        ADD_ITEM, DELETE_ITEM, BID, BUY_NOW, TIMER_BROADCAST, DISCONNECT.
+      - Mọi dòng đều có mốc thời gian [YYYY-MM-DD HH:MM:SS].
+      - Không bị lỗi dính dòng hay vỡ chữ khi nhiều client gửi lệnh cùng lúc.
