@@ -173,13 +173,19 @@ void *ClientThread(void *arg)
             // 3. Lệnh LOGOUT
             else if (strcmp(cmd, "LOGOUT") == 0)
             {
-                // nếu đang ở trong phòng thì phải rời phòng trước khi đăng xuất,
-                // tránh socket vẫn nằm trong danh sách thành viên (vẫn nhận broadcast, bị tính vào 2 phòng)
-                CLIENT_SESSION session;
-                if (GetSession(c, &session) == 1 && session.isLoggedIn == 1 && session.roomId != -1)
+                CLIENT_SESSION curSession;
+                if (GetSession(c, &curSession) == 1 && curSession.isLoggedIn == 1 && curSession.roomId != -1)
                 {
-                    LeaveRoom(c, session.username, session.roomId);
-                    WriteLog("ROOM [socket=%d]: User '%s' auto-left room %d due to logout", c, session.username, session.roomId);
+                    // chặn đăng xuất nếu đang là người giữ giá cao nhất của vật phẩm đang đấu giá
+                    if (IsHighestBidder(curSession.roomId, curSession.username) == 1)
+                    {
+                        SendLine(c, "ERR CANNOT_LOGOUT Ban dang giu gia cao nhat, khong the dang xuat luc nay");
+                        WriteLog("AUTH [socket=%d]: User '%s' logout denied (highest bidder in room %d)", c, curSession.username, curSession.roomId);
+                        continue;
+                    }
+                    // nếu không phải người giữ giá cao nhất -> tự động rời phòng trước khi đăng xuất
+                    LeaveRoom(c, curSession.username, curSession.roomId);
+                    WriteLog("ROOM [socket=%d]: User '%s' auto-left room %d on logout", c, curSession.username, curSession.roomId);
                 }
 
                 char username[128] = {0};
@@ -222,7 +228,7 @@ void *ClientThread(void *arg)
                 }
                 else if (session.roomId != -1) // chặn nếu đã ở trong 1 phòng khác
                 {
-                    char msg[256] = { 0 };
+                    char msg[256] = {0};
                     sprintf(msg, "ERR ALREADY_IN_ROOM Ban dang o trong phong %d, hay LEAVE_ROOM truoc", session.roomId);
                     SendLine(c, msg);
                     WriteLog("ROOM [socket=%d]: User '%s' CreateRoom denied (already in room %d)", c, session.username, session.roomId);
@@ -236,7 +242,7 @@ void *ClientThread(void *arg)
                     int newRoomId = CreateRoom(c, session.username, arg1); // tạo phòng & thêm chủ phòng vào phòng
                     SetSessionRoom(c, newRoomId);                          // cập nhật roomId cho phiên hiện tại
 
-                    char msg[1280] = { 0 };
+                    char msg[1280] = {0};
                     snprintf(msg, sizeof(msg), "OK ROOM_CREATED id=%d name=%s owner=%s", newRoomId, arg1, session.username);
                     SendLine(c, msg);
                     WriteLog("ROOM [socket=%d]: User '%s' created and joined room %d ('%s')", c, session.username, newRoomId, arg1);
@@ -268,7 +274,7 @@ void *ClientThread(void *arg)
                 }
                 else if (session.roomId != -1) // mỗi người chỉ được ở tối đa 1 phòng tại 1 thời điểm
                 {
-                    char msg[256] = { 0 };
+                    char msg[256] = {0};
                     sprintf(msg, "ERR ALREADY_IN_ROOM Moi nguoi chi duoc tham gia 1 phong (hien tai: phong %d)", session.roomId);
                     SendLine(c, msg);
                     WriteLog("ROOM [socket=%d]: User '%s' JoinRoom denied (already in room %d)", c, session.username, session.roomId);
@@ -280,12 +286,12 @@ void *ClientThread(void *arg)
                 else
                 {
                     int roomId = atoi(arg1);
-                    char roomName[128] = { 0 };
+                    char roomName[128] = {0};
                     int res = JoinRoom(c, session.username, roomId, roomName);
                     if (res == 1)
                     {
                         SetSessionRoom(c, roomId); // ghi nhận client đang ở trong roomId
-                        char msg[512] = { 0 };
+                        char msg[512] = {0};
                         sprintf(msg, "OK ROOM_JOINED id=%d name=%s", roomId, roomName);
                         SendLine(c, msg);
                         SendActiveItemInfo(c, roomId); // [Phase 4] gửi ngay vật phẩm đang đấu giá cho người mới vào phòng
@@ -314,13 +320,19 @@ void *ClientThread(void *arg)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
                 }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
+                }
                 else
                 {
                     int oldRoomId = session.roomId;
                     LeaveRoom(c, session.username, oldRoomId); // xóa khỏi danh sách thành viên phòng
                     SetSessionRoom(c, -1);                     // reset trạng thái chưa ở phòng nào
 
-                    char msg[256] = { 0 };
+                    char msg[256] = {0};
                     sprintf(msg, "OK ROOM_LEFT Da roi khoi phong %d", oldRoomId);
                     SendLine(c, msg);
                     WriteLog("ROOM [socket=%d]: User '%s' left room %d", c, session.username, oldRoomId);
@@ -337,6 +349,12 @@ void *ClientThread(void *arg)
                 else if (session.roomId == -1)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
+                }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
                 }
                 else
                 {
@@ -373,7 +391,7 @@ void *ClientThread(void *arg)
                     int itemId = AddItem(session.roomId, arg1, startPrice, buyNowPrice, &activated);
                     if (itemId > 0)
                     {
-                        char msg[1280] = { 0 };
+                        char msg[1280] = {0};
                         snprintf(msg, sizeof(msg), "OK ITEM_ADDED id=%d name=%s start=%lld buy_now=%lld status=%s",
                                  itemId, arg1, startPrice, buyNowPrice, activated ? "ACTIVE" : "PENDING");
                         SendLine(c, msg);
@@ -398,6 +416,12 @@ void *ClientThread(void *arg)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
                 }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
+                }
                 else if (IsRoomOwner(session.roomId, session.username) == 0)
                 {
                     SendLine(c, "ERR PERMISSION_DENIED Chi chu phong moi duoc xoa vat pham");
@@ -413,7 +437,7 @@ void *ClientThread(void *arg)
                     int res = DeleteItem(session.roomId, itemId);
                     if (res == 1)
                     {
-                        char msg[256] = { 0 };
+                        char msg[256] = {0};
                         snprintf(msg, sizeof(msg), "OK ITEM_DELETED id=%d", itemId);
                         SendLine(c, msg);
                         WriteLog("AUCTION [socket=%d]: Owner '%s' deleted pending item %d in room %d", c, session.username, itemId, session.roomId);
@@ -440,6 +464,12 @@ void *ClientThread(void *arg)
                 else if (session.roomId == -1)
                 {
                     SendLine(c, "ERR NOT_IN_ROOM Ban khong o trong phong dau gia nao");
+                }
+                else if (IsHighestBidder(session.roomId, session.username) == 1)
+                {
+                    // chặn chủ động rời phòng khi đang là người giữ giá cao nhất
+                    SendLine(c, "ERR CANNOT_LEAVE Ban dang giu gia cao nhat, khong the roi phong luc nay");
+                    WriteLog("ROOM [socket=%d]: User '%s' leave denied (highest bidder in room %d)", c, session.username, session.roomId);
                 }
                 else
                 {
@@ -474,7 +504,7 @@ void *ClientThread(void *arg)
                     int res = PlaceBid(session.roomId, session.username, amount, &minRequired);
                     if (res == 1)
                     {
-                        char msg[256] = { 0 };
+                        char msg[256] = {0};
                         snprintf(msg, sizeof(msg), "OK BID_ACCEPTED amount=%lld", amount);
                         SendLine(c, msg);
                         WriteLog("AUCTION [socket=%d]: User '%s' bid %lld in room %d", c, session.username, amount, session.roomId);
@@ -485,7 +515,7 @@ void *ClientThread(void *arg)
                     }
                     else
                     {
-                        char msg[256] = { 0 };
+                        char msg[256] = {0};
                         snprintf(msg, sizeof(msg), "ERR BID_TOO_LOW Gia dat phai >= %lld (tang toi thieu 10000)", minRequired);
                         SendLine(c, msg);
                         WriteLog("AUCTION [socket=%d]: User '%s' bid %lld rejected (min=%lld)", c, session.username, amount, minRequired);
@@ -576,12 +606,14 @@ void *ClientThread(void *arg)
 }
 
 // int main() // [Phase 1-4]
-int main(int argc, char** argv) // [Phase 5] hỗ trợ truyền ./server [bid_timeout_sec] [warn_interval_sec]
+int main(int argc, char **argv) // [Phase 5] hỗ trợ truyền ./server [bid_timeout_sec] [warn_interval_sec]
 {
     int bidTimeout = DEFAULT_BID_TIMEOUT_SEC;
     int warnInterval = DEFAULT_WARN_INTERVAL_SEC;
-    if (argc >= 2 && atoi(argv[1]) > 0) bidTimeout = atoi(argv[1]);
-    if (argc >= 3 && atoi(argv[2]) > 0) warnInterval = atoi(argv[2]);
+    if (argc >= 2 && atoi(argv[1]) > 0)
+        bidTimeout = atoi(argv[1]);
+    if (argc >= 3 && atoi(argv[2]) > 0)
+        warnInterval = atoi(argv[2]);
 
     // bỏ qua SIGPIPE: khi send() tới client vừa ngắt kết nối, send() chỉ trả về -1 (EPIPE)
     // thay vì kernel gửi SIGPIPE làm sập toàn bộ tiến trình server
@@ -591,9 +623,9 @@ int main(int argc, char** argv) // [Phase 5] hỗ trợ truyền ./server [bid_t
     InitLogger();
     // g_clientMutex = (pthread_mutex_t*)calloc(1, sizeof(pthread_mutex_t)); // [Phase 1]
     // pthread_mutex_init(g_clientMutex, NULL);                              // [Phase 1]
-    InitAuth();    // [Phase 2] nạp tài khoản từ users.txt
-    InitRooms();   // [Phase 3] khởi tạo danh sách phòng
-    InitAuction(); // [Phase 4] khởi tạo module vật phẩm & đấu giá
+    InitAuth();                                  // [Phase 2] nạp tài khoản từ users.txt
+    InitRooms();                                 // [Phase 3] khởi tạo danh sách phòng
+    InitAuction();                               // [Phase 4] khởi tạo module vật phẩm & đấu giá
     StartAuctionTimer(bidTimeout, warnInterval); // [Phase 5] chạy luồng đếm ngược đấu giá
 
     // cấu hình địa chỉ server lắng nghe trên mọi IP ở cổng 5555
@@ -630,7 +662,7 @@ int main(int argc, char** argv) // [Phase 5] hỗ trợ truyền ./server [bid_t
 
                 pthread_t tid = 0;
                 pthread_create(&tid, NULL, ClientThread, arg); // tạo luồng phục vụ client này
-                pthread_detach(tid); // tự động thu hồi tài nguyên luồng khi kết thúc
+                pthread_detach(tid);                           // tự động thu hồi tài nguyên luồng khi kết thúc
             }
         }
     }

@@ -72,4 +72,8 @@ int PlaceBid(int roomId, const char* username, long long amount, long long* outM
 // trả về: 1 (mua ngay thành công), -1 (không có vật phẩm nào đang đấu giá)
 int BuyNow(int roomId, const char* username);
 
+// kiểm tra xem username có đang là người giữ giá cao nhất của vật phẩm đang ACTIVE trong phòng không
+// trả về: 1 (đúng), 0 (không phải hoặc phòng không có vật phẩm đang đấu giá)
+int IsHighestBidder(int roomId, const char* username);
+
 #endif
