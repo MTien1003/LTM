@@ -16,6 +16,10 @@
 // bước giá tối thiểu mỗi lần tố giá: 10.000 đồng
 #define MIN_BID_STEP              10000
 
+// giá tối đa được phép (1.000.000.000.000 đồng): giữ mọi phép cộng giá (currentPrice + MIN_BID_STEP)
+// nằm xa giới hạn của long long, tránh tràn số
+#define MAX_PRICE                 1000000000000LL
+
 // [Phase 5] cấu hình bộ đếm thời gian đấu giá (mặc định: 180 giây = 3 phút, cảnh báo 3 lần cách nhau 10 giây)
 #define DEFAULT_BID_TIMEOUT_SEC   180
 #define DEFAULT_WARN_INTERVAL_SEC 10
@@ -66,7 +70,12 @@ void SendActiveItemInfo(int sock, int roomId);
 //   1: đặt giá hợp lệ
 //  -1: phòng hiện không có vật phẩm nào đang đấu giá
 //  -2: giá đặt không đủ (phải >= giá hiện tại + 10.000)
-int PlaceBid(int roomId, const char* username, long long amount, long long* outMinRequired);
+//  -3: giá đặt >= giá mua ngay (phải dùng BUY_NOW)
+int PlaceBid(int roomId, const char* username, long long amount, long long* outMinRequired, long long* outBuyNowPrice);
+
+// đọc số tiền từ chuỗi: chỉ chấp nhận số nguyên dương viết toàn chữ số, không vượt MAX_PRICE
+// trả về: 1 (hợp lệ, ghi vào outValue), 0 (không hợp lệ: chứa ký tự lạ, <= 0, quá lớn)
+int ParseAmount(const char* text, long long* outValue);
 
 // xử lý lệnh mua ngay BUY_NOW của username trong phòng roomId
 // trả về: 1 (mua ngay thành công), -1 (không có vật phẩm nào đang đấu giá)

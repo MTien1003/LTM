@@ -366,6 +366,8 @@ void *ClientThread(void *arg)
             else if (strcmp(cmd, "ADD_ITEM") == 0)
             {
                 CLIENT_SESSION session;
+                long long startPrice = 0;
+                long long buyNowPrice = 0;
                 if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
                 {
                     SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
@@ -383,10 +385,13 @@ void *ClientThread(void *arg)
                 {
                     SendLine(c, "ERR SYNTAX Usage: ADD_ITEM <name> <start_price> <buy_now_price>");
                 }
+                else if (ParseAmount(arg2, &startPrice) == 0 || ParseAmount(arg3, &buyNowPrice) == 0)
+                {
+                    // giá phải là số nguyên dương chỉ gồm chữ số, không quá MAX_PRICE
+                    SendLine(c, "ERR INVALID_PRICE Gia phai la so nguyen duong, toi da 1000000000000");
+                }
                 else
                 {
-                    long long startPrice = atoll(arg2);
-                    long long buyNowPrice = atoll(arg3);
                     int activated = 0;
                     int itemId = AddItem(session.roomId, arg1, startPrice, buyNowPrice, &activated);
                     if (itemId > 0)
@@ -481,6 +486,7 @@ void *ClientThread(void *arg)
             else if (strcmp(cmd, "BID") == 0)
             {
                 CLIENT_SESSION session;
+                long long amount = 0;
                 if (GetSession(c, &session) == 0 || session.isLoggedIn == 0)
                 {
                     SendLine(c, "ERR NOT_LOGGED_IN Ban chua dang nhap");
@@ -493,15 +499,15 @@ void *ClientThread(void *arg)
                 {
                     SendLine(c, "ERR OWNER_CANNOT_BID Chu phong khong duoc tu to gia vat pham cua minh");
                 }
-                else if (n != 2 || atoll(arg1) <= 0)
+                else if (n != 2 || ParseAmount(arg1, &amount) == 0)
                 {
-                    SendLine(c, "ERR SYNTAX Usage: BID <amount>");
+                    SendLine(c, "ERR SYNTAX Usage: BID <amount> (so nguyen duong, toi da 1000000000000)");
                 }
                 else
                 {
-                    long long amount = atoll(arg1);
                     long long minRequired = 0;
-                    int res = PlaceBid(session.roomId, session.username, amount, &minRequired);
+                    long long buyNowPrice = 0;
+                    int res = PlaceBid(session.roomId, session.username, amount, &minRequired, &buyNowPrice);
                     if (res == 1)
                     {
                         char msg[256] = {0};
@@ -512,6 +518,13 @@ void *ClientThread(void *arg)
                     else if (res == -1)
                     {
                         SendLine(c, "ERR NO_ACTIVE_ITEM Hien khong co vat pham nao dang dau gia trong phong");
+                    }
+                    else if (res == -3)
+                    {
+                        char msg[256] = {0};
+                        snprintf(msg, sizeof(msg), "ERR BID_EXCEEDS_BUY_NOW Gia dat phai < gia mua ngay %lld, hay dung BUY_NOW", buyNowPrice);
+                        SendLine(c, msg);
+                        WriteLog("AUCTION [socket=%d]: User '%s' bid %lld rejected (>= buy_now=%lld)", c, session.username, amount, buyNowPrice);
                     }
                     else
                     {

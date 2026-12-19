@@ -1,5 +1,6 @@
 // Module 4 & 5: Quản lý Vật phẩm, Tố giá (BID), Mua trực tiếp (BUY_NOW) & Bộ đếm thời gian (Timer)
 #include "auction.h"
+#include <errno.h>
 #include "room.h"
 #include "net_utils.h"
 #include "logger.h"
@@ -117,7 +118,7 @@ int ActivateNextItemLocked(int roomId, AUCTION_ITEM* outItem)
 int AddItem(int roomId, const char* name, long long startPrice, long long buyNowPrice, int* outActivated)
 {
     // kiểm tra giá hợp lệ: giá bán ngay phải lớn hơn giá khởi điểm > 0
-    if (startPrice <= 0 || buyNowPrice <= startPrice)
+    if (startPrice <= 0 || buyNowPrice <= startPrice || buyNowPrice > MAX_PRICE)
     {
         return -1;
     }
@@ -277,7 +278,7 @@ void SendActiveItemInfo(int sock, int roomId)
 }
 
 // xử lý lệnh tố giá BID <amount>
-int PlaceBid(int roomId, const char* username, long long amount, long long* outMinRequired)
+int PlaceBid(int roomId, const char* username, long long amount, long long* outMinRequired, long long* outBuyNowPrice)
 {
     AUCTION_ITEM updatedItem;
     memset(&updatedItem, 0, sizeof(AUCTION_ITEM));
@@ -297,12 +298,23 @@ int PlaceBid(int roomId, const char* username, long long amount, long long* outM
     {
         *outMinRequired = minRequired;
     }
+    if (outBuyNowPrice != NULL)
+    {
+        *outBuyNowPrice = item->buyNowPrice;
+    }
 
     // kiểm tra luật tố giá: phải lớn hơn giá hiện tại ít nhất 10.000 đồng
     if (amount < minRequired)
     {
         pthread_mutex_unlock(g_auctionMutex);
         return -2;
+    }
+
+    // giá đấu không được chạm/vượt giá mua ngay: muốn trả mức đó thì phải dùng BUY_NOW
+    if (amount >= item->buyNowPrice)
+    {
+        pthread_mutex_unlock(g_auctionMutex);
+        return -3;
     }
 
     // cập nhật giá mới, người giữ giá cao nhất và reset đồng hồ đếm ngược
@@ -514,4 +526,29 @@ void StartAuctionTimer(int bidTimeoutSec, int warnIntervalSec)
         g_timerRunning = 1;
         pthread_create(&g_timerTid, NULL, AuctionTimerThread, NULL);
     }
+}
+
+// đọc số tiền từ chuỗi bằng strtoll, kiểm tra endptr và errno thay cho atoll
+// (atoll chấp nhận "12abc" thành 12 và ép số quá lớn về LLONG_MAX)
+int ParseAmount(const char* text, long long* outValue)
+{
+    if (text == NULL || text[0] < '0' || text[0] > '9')
+    {
+        return 0; // rỗng, có dấu +/-, khoảng trắng hoặc ký tự lạ ở đầu
+    }
+
+    char* end = NULL;
+    errno = 0;
+    long long value = strtoll(text, &end, 10);
+    if (errno == ERANGE || end == text || *end != '\0')
+    {
+        return 0; // tràn số hoặc còn ký tự thừa phía sau (vd: "12abc")
+    }
+    if (value <= 0 || value > MAX_PRICE)
+    {
+        return 0;
+    }
+
+    *outValue = value;
+    return 1;
 }
